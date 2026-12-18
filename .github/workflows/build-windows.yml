@@ -14,6 +14,9 @@ jobs:
       - name: Configure CMake
         run: cmake -S . -B build -A x64
 
+      - name: Show SharedInstances.h
+        run: type build\_deps\st_shell-src\modules\st_shell\state\SharedInstances.h
+
       - name: Build VST3
         run: cmake --build build --config Release --target StSat_VST3
 
