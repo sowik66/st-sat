@@ -14,8 +14,26 @@ jobs:
       - name: Configure CMake
         run: cmake -S . -B build -A x64
 
-      - name: Show SharedInstances.h
-        run: type build\_deps\st_shell-src\modules\st_shell\state\SharedInstances.h
+      - name: Patch SharedInstances.h for Windows
+        shell: pwsh
+        run: |
+          $f = "build\_deps\st_shell-src\modules\st_shell\state\SharedInstances.h"
+          $shim = @"
+          #ifdef _WIN32
+          #ifndef NOMINMAX
+          #define NOMINMAX
+          #endif
+          #include <windows.h>
+          using pthread_mutex_t = SRWLOCK;
+          #define PTHREAD_MUTEX_INITIALIZER SRWLOCK_INIT
+          inline int pthread_mutex_init(pthread_mutex_t* m, const void*) { InitializeSRWLock(m); return 0; }
+          inline int pthread_mutex_lock(pthread_mutex_t* m) { AcquireSRWLockExclusive(m); return 0; }
+          inline int pthread_mutex_unlock(pthread_mutex_t* m) { ReleaseSRWLockExclusive(m); return 0; }
+          #else
+          #include <pthread.h>
+          #endif
+          "@
+          (Get-Content $f -Raw).Replace('#include <pthread.h>', $shim) | Set-Content $f -NoNewline
 
       - name: Build VST3
         run: cmake --build build --config Release --target StSat_VST3
